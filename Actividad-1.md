@@ -48,7 +48,7 @@ CoWorkHub genera ingresos principalmente mediante suscripciones mensuales de los
 
 ## 2. El Modelo de Dominio (Diagrama de Clases)
 
-![Diagrama de clases de CoWorkHub](images/coworkhub-diagrama-clases.jpg)
+<img width="1281" height="743" alt="image" src="https://github.com/user-attachments/assets/25265666-7cd5-4a29-a3ba-1d8bfd72b533" />
 
 ---
 
