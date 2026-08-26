@@ -18,6 +18,26 @@ El diagrama contiene 9 clases y actualmente estan implementadas las 9:
 
 Esto representa un avance del 100% del diagrama entregado.
 
+El avance es superior al rango solicitado de 50% a 60%. Esta cifra se obtiene
+porque el diagrama contiene nueve clases y las nueve estan implementadas.
+
+## 1.1. Correspondencia con el diagrama de clases
+
+| Clase del diagrama | Implementacion | Modulo |
+|---|---|---|
+| Usuario | `usuarios.Usuario` | Usuarios |
+| Sede | `reservas.Sede` | Reservas |
+| Espacio | `reservas.Espacio` | Reservas |
+| Reserva | `reservas.Reserva` | Reservas |
+| Resena | `opiniones.Resena` | Opiniones |
+| Suscripcion | `finanzas.Suscripcion` | Finanzas |
+| Plan | `finanzas.Plan` | Finanzas |
+| Pago | `finanzas.Pago` | Finanzas |
+| Factura | `finanzas.Factura` | Finanzas |
+
+Los identificadores del diagrama (`idUsuario`, `idReserva`, etc.) se representan
+con el campo `id` automatico de Django.
+
 ## 2.1. Capa de dominio
 
 Las clases del diagrama se organizaron por modulos Django:
@@ -26,6 +46,28 @@ Las clases del diagrama se organizaron por modulos Django:
 - `reservas/`: contiene `Sede`, `Espacio` y `Reserva`.
 - `finanzas/`: contiene `Plan`, `Suscripcion`, `Pago` y `Factura`.
 - `opiniones/`: contiene `Resena`.
+
+Esta division respeta los cuatro modulos del diagrama:
+
+- Gestion de Usuarios: `usuarios/`.
+- Gestion de Reservas: `reservas/`.
+- Gestion Financiera: `finanzas/`.
+- Gestion de Opiniones: `opiniones/`.
+
+Las dependencias tambien corresponden al diagrama: una reserva pertenece a un
+usuario y a un espacio; un espacio pertenece a una sede; una resena pertenece a
+una reserva; una suscripcion pertenece a un usuario y a un plan; y un pago puede
+relacionarse con una reserva o una suscripcion.
+
+Dentro de `reservas`, la estructura interna es:
+
+- `models.py`: entidades y relaciones persistentes.
+- `services.py`: casos de uso y reglas de negocio.
+- `api_views.py`: endpoints HTTP.
+- `serializers.py`: entrada y salida de datos.
+- `domain/`: Builder.
+- `infra/`: Factory.
+- `tests.py`: pruebas del flujo principal.
 
 Se utilizaron tipos adecuados como fechas, horas, decimales, enteros positivos, relaciones entre modelos, estados y opciones enumeradas.
 
@@ -47,6 +89,9 @@ La logica de negocio se coloco en servicios y no en las vistas ni en los seriali
 - [reservas/serializers.py](reservas/serializers.py): valida los datos de entrada y transforma la respuesta.
 
 Esto aplica el principio de responsabilidad unica: cada archivo tiene una funcion concreta.
+
+La vista no calcula precios, no revisa disponibilidad y no consulta
+suscripciones. Estas decisiones pertenecen al servicio.
 
 ## 2.3. Django REST Framework
 
@@ -89,6 +134,59 @@ La Factory permite seleccionar el calculador del costo de la reserva:
 
 El servicio utiliza la Factory sin depender directamente de una implementacion concreta.
 
+## 2.5. Diagrama de secuencia
+
+```mermaid
+sequenceDiagram
+		actor Cliente
+		participant API as ReservationCollectionAPIView
+		participant Serializer as ReservationCreateSerializer
+		participant Service as ReservationService
+		participant Factory as ReservationCostCalculatorFactory
+		participant Builder as ReservationBuilder
+		participant DB as Base de datos
+
+		Cliente->>API: POST datos de reserva
+		API->>Serializer: validar payload
+		Serializer-->>API: datos tipados
+		API->>Service: create_reservation()
+		Service->>DB: verificar suscripcion y disponibilidad
+		Service->>Factory: crear calculador
+		Factory-->>Service: calculador real o mock
+		Service->>Builder: construir Reserva
+		Builder-->>Service: entidad validada
+		Service->>DB: guardar reserva confirmada
+		DB-->>Service: reserva persistida
+		Service-->>API: reserva creada
+		API-->>Cliente: respuesta JSON 201
+```
+
+## 2.6. Preparacion para API Gateway
+
+La API esta preparada para ubicarse detras de un API Gateway porque:
+
+- Tiene rutas separadas bajo `/api/reservas/`.
+- Utiliza JSON y codigos HTTP estandar.
+- El Gateway puede enrutar `/api/reservas/*` hacia el servicio de reservas.
+- La autenticacion, rate limiting, CORS y trazabilidad pueden centralizarse en
+	el Gateway.
+- Django conserva la autorizacion a nivel de recurso y cada usuario solo puede
+	consultar sus propias reservas.
+- La URL puede versionarse posteriormente como `/api/v1/reservas/`.
+- La logica de negocio esta desacoplada de HTTP, lo que facilita escalar el
+	servicio horizontalmente.
+
+## 2.7. Diferencias justificadas del diagrama
+
+- Las operaciones del diagrama no se implementan como metodos de los modelos
+	cuando representan reglas de negocio. Por ejemplo, la creacion de reservas
+	esta en `ReservationService` y las operaciones de resenas estan en
+	`ReviewService`. Esto cumple el requisito de Service Layer.
+- El diagrama muestra una relacion directa entre `Plan` y `Pago`. En el codigo,
+	`Pago` se relaciona con `Reserva` o `Suscripcion`, y `Suscripcion` se
+	relaciona con `Plan`. Es una relacion indirecta que representa el flujo
+	financiero y esta documentada como decision de implementacion.
+
 ## 3. Entregables y documentacion
 
 Se agregaron:
@@ -107,6 +205,6 @@ python manage.py test   -> 4 tests OK
 python manage.py migrate -> OK
 ```
 
-## Respuesta corta para la sustentacion
-
-La entrega cumple porque el sistema tiene las clases del diagrama organizadas por modulos, la logica de negocio esta separada en Services, la API utiliza DRF con APIViews y serializers, se manejan los codigos HTTP solicitados y se implementaron Builder y Factory para la creacion y el calculo de reservas.
+La verificacion confirma que el proyecto carga correctamente, que las migraciones
+son aplicables y que el flujo principal de reservas cuenta con pruebas
+automatizadas.
